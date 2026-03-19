@@ -1,0 +1,13 @@
+Django==5.0.6
+djangorestframework==3.15.2
+django-cors-headers==4.4.0
+channels==4.1.0
+Pillow>=10.0
+python-decouple==3.8
+whitenoise==6.7.0
+
+# Décommentez selon vos besoins :
+# psycopg2-binary==2.9.9   # PostgreSQL (Linux/Mac seulement)
+# channels-redis==4.2.0    # WebSocket temps réel (nécessite Redis)
+# redis==5.0.7              # Si Redis est installé
+# gunicorn==22.0.0          # Production Linux/Mac seulement

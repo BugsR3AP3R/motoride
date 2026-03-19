@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% block title %}Mon Profil — MotoRide Haiti{% endblock %}
+{% block content %}
+<div class="container" style="max-width: 720px;">
+  <h4 class="fw-800 mb-4">Mon Profil</h4>
+
+  <div class="row g-4">
+    <!-- Left: avatar + stats -->
+    <div class="col-md-4">
+      <div class="card p-4 text-center mb-3">
+        <div class="avatar avatar-lg mx-auto mb-3" style="width:80px;height:80px;font-size:1.8rem;">
+          {{ user.first_name|first }}{{ user.last_name|first }}
+        </div>
+        <h5 class="fw-800 mb-1">{{ user.display_name }}</h5>
+        <p class="text-muted small mb-2">{{ user.phone }}</p>
+        <p class="mb-3">
+          {% if user.is_verified %}
+            <span class="badge bg-success fs-6"><i class="bi bi-patch-check-fill me-1"></i>Profil Vérifié</span>
+          {% else %}
+            <span class="badge bg-warning text-dark">⚠️ Non vérifié</span>
+          {% endif %}
+        </p>
+        <div class="row g-2 text-center">
+          <div class="col-4">
+            <div class="fw-800 fs-5">{{ user.total_rides }}</div>
+            <div class="text-muted" style="font-size:.7rem">Courses</div>
+          </div>
+          <div class="col-4">
+            <div class="fw-800 fs-5" style="color:var(--secondary)">{{ user.rating|floatformat:1 }}</div>
+            <div class="text-muted" style="font-size:.7rem">Note</div>
+          </div>
+          <div class="col-4">
+            <div class="fw-800 fs-5" style="color:var(--secondary)">{{ user.credits }}</div>
+            <div class="text-muted" style="font-size:.7rem">Crédits</div>
+          </div>
+        </div>
+      </div>
+
+      {% if not user.is_verified %}
+      <div class="alert alert-warning small p-3">
+        <strong>Pour être vérifié :</strong>
+        <ul class="mb-0 mt-1 ps-3">
+          <li>Photo de profil</li>
+          <li>Pièce d'identité</li>
+          {% if user.role == 'driver' %}
+          <li>Permis de conduire</li>
+          <li>Photo du véhicule</li>
+          {% endif %}
+        </ul>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Right: forms -->
+    <div class="col-md-8">
+      <form method="post" enctype="multipart/form-data" novalidate>
+        {% csrf_token %}
+
+        <div class="card p-4 mb-3">
+          <h6 class="fw-bold mb-3"><i class="bi bi-person me-2 text-primary"></i>Informations personnelles</h6>
+          <div class="row g-3">
+            <div class="col-6">
+              <label class="form-label text-white-50 small">Prénom</label>
+              {{ profile_form.first_name }}
+            </div>
+            <div class="col-6">
+              <label class="form-label text-white-50 small">Nom</label>
+              {{ profile_form.last_name }}
+            </div>
+            <div class="col-12">
+              <label class="form-label text-white-50 small">Téléphone</label>
+              <input class="form-control" value="{{ user.phone }}" disabled>
+            </div>
+          </div>
+        </div>
+
+        <div class="card p-4 mb-3">
+          <h6 class="fw-bold mb-3"><i class="bi bi-file-earmark-person me-2 text-warning"></i>Documents d'identité</h6>
+          <div class="mb-3">
+            <label class="form-label text-white-50 small">Photo de profil</label>
+            {% if user.avatar %}
+              <div class="mb-2"><img src="{{ user.avatar.url }}" alt="avatar" class="rounded-circle" style="width:60px;height:60px;object-fit:cover"></div>
+            {% endif %}
+            <input type="file" name="avatar" accept="image/*" class="form-control">
+          </div>
+          <div>
+            <label class="form-label text-white-50 small">Pièce d'identité (recto)</label>
+            {% if user.id_card %}
+              <div class="mb-2">
+                <a href="{{ user.id_card.url }}" target="_blank" class="btn btn-sm btn-outline-success">
+                  <i class="bi bi-file-earmark-check me-1"></i>Voir le document
+                </a>
+              </div>
+            {% endif %}
+            <input type="file" name="id_card" accept="image/*,application/pdf" class="form-control">
+          </div>
+        </div>
+
+        {% if driver_form %}
+        <div class="card p-4 mb-3">
+          <h6 class="fw-bold mb-3"><i class="bi bi-bicycle me-2 text-primary"></i>Informations véhicule</h6>
+          <div class="row g-3">
+            <div class="col-6">
+              <label class="form-label text-white-50 small">Type</label>
+              {{ driver_form.vehicle_type }}
+            </div>
+            <div class="col-6">
+              <label class="form-label text-white-50 small">Modèle</label>
+              {{ driver_form.vehicle_model }}
+            </div>
+            <div class="col-6">
+              <label class="form-label text-white-50 small">Plaque</label>
+              {{ driver_form.vehicle_plate }}
+            </div>
+            <div class="col-6">
+              <label class="form-label text-white-50 small">N° Licence</label>
+              {{ driver_form.license_number }}
+            </div>
+            <div class="col-6">
+              <label class="form-label text-white-50 small">Photo véhicule</label>
+              {% if driver_form.instance.vehicle_photo %}
+                <div class="mb-1"><a href="{{ driver_form.instance.vehicle_photo.url }}" target="_blank" class="btn btn-sm btn-outline-success"><i class="bi bi-check-circle me-1"></i>Uploadé</a></div>
+              {% endif %}
+              <input type="file" name="vehicle_photo" accept="image/*" class="form-control">
+            </div>
+            <div class="col-6">
+              <label class="form-label text-white-50 small">Photo permis</label>
+              {% if driver_form.instance.license_photo %}
+                <div class="mb-1"><a href="{{ driver_form.instance.license_photo.url }}" target="_blank" class="btn btn-sm btn-outline-success"><i class="bi bi-check-circle me-1"></i>Uploadé</a></div>
+              {% endif %}
+              <input type="file" name="license_photo" accept="image/*,application/pdf" class="form-control">
+            </div>
+          </div>
+        </div>
+        {% endif %}
+
+        <button type="submit" class="btn btn-primary w-100 btn-lg">
+          <i class="bi bi-save me-2"></i>Enregistrer les modifications
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

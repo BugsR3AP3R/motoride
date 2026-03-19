@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+{% block title %}Tableau de bord Chauffeur — MotoRide Haiti{% endblock %}
+{% block content %}
+<div class="container-fluid">
+
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h4 class="fw-800 mb-1">Bonjour, {{ user.first_name }} 🏍</h4>
+      <p class="text-muted mb-0">{{ pending_offers.count }} offre(s) dans votre zone</p>
+    </div>
+    <div class="d-flex align-items-center gap-3">
+      <span class="text-muted small">Disponibilité</span>
+      <div class="form-check form-switch mb-0">
+        <input class="form-check-input" type="checkbox" role="switch" id="availSwitch"
+          {% if driver_profile.is_available %}checked{% endif %}
+          style="width:48px;height:24px;cursor:pointer">
+      </div>
+      <span id="availLabel" class="badge {% if driver_profile.is_available %}bg-success{% else %}bg-secondary{% endif %}">
+        {% if driver_profile.is_available %}En ligne{% else %}Hors ligne{% endif %}
+      </span>
+    </div>
+  </div>
+
+  {% if not user.is_verified %}
+  <div class="alert alert-warning d-flex align-items-center gap-3 mb-4">
+    <i class="bi bi-exclamation-triangle fs-4"></i>
+    <div class="flex-grow-1">
+      <strong>Profil incomplet</strong> — Complétez votre profil pour obtenir le badge ✅ Vérifié et apparaître en priorité.
+    </div>
+    <a href="{% url 'profile' %}" class="btn btn-warning btn-sm">Compléter →</a>
+  </div>
+  {% endif %}
+
+  {% if active_ride %}
+  <div class="alert d-flex align-items-center gap-3 mb-4" style="background:rgba(40,167,69,.15); border:1px solid rgba(40,167,69,.3); border-radius:12px">
+    <span class="pulse" style="color:#28a745; font-size:1.3rem">●</span>
+    <div class="flex-grow-1">
+      <strong class="text-success">Course active</strong>
+      <span class="ms-2 text-muted small">{{ active_ride.status_icon }} {{ active_ride.get_status_display }}</span>
+    </div>
+    <a href="{% url 'active_ride' active_ride.pk %}" class="btn btn-success btn-sm">Voir la course →</a>
+  </div>
+  {% endif %}
+
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+      <div class="kpi-card card">
+        <div class="text-muted small mb-1"><i class="bi bi-bicycle text-primary me-1"></i>Courses totales</div>
+        <div class="kpi-value">{{ user.total_rides }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="kpi-card card">
+        <div class="text-muted small mb-1"><i class="bi bi-star-fill text-warning me-1"></i>Note moyenne</div>
+        <div class="kpi-value" style="color:var(--secondary)">{{ user.rating|floatformat:1 }}⭐</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="kpi-card card">
+        <div class="text-muted small mb-1"><i class="bi bi-lightning-fill text-warning me-1"></i>Crédits</div>
+        <div class="kpi-value" style="color:var(--secondary)">{{ user.credits }}</div>
+        <a href="{% url 'buy_credits' %}" class="small text-primary">Recharger →</a>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="kpi-card card">
+        <div class="text-muted small mb-1"><i class="bi bi-geo-alt-fill text-danger me-1"></i>Statut</div>
+        <div class="kpi-value" style="font-size:1rem; {% if driver_profile.is_available %}color:#28a745{% else %}color:var(--bs-secondary){% endif %}">
+          {% if driver_profile.is_available %}🟢 En ligne{% else %}⚫ Hors ligne{% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Offers list -->
+  <div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <span class="fw-bold">Offres de course disponibles</span>
+      <button class="btn btn-sm btn-outline-secondary" onclick="location.reload()">
+        <i class="bi bi-arrow-clockwise"></i> Actualiser
+      </button>
+    </div>
+    <div class="card-body p-0">
+      {% if pending_offers %}
+        {% for offer in pending_offers %}
+        <a href="{% url 'offer_detail' offer.pk %}" class="text-decoration-none">
+          <div class="offer-card d-flex align-items-center gap-3 p-3 {% if not forloop.last %}border-bottom{% endif %}" style="border-color:var(--bs-border-color)">
+            <!-- Client avatar -->
+            <div class="avatar flex-shrink-0">{{ offer.client.first_name|first }}{{ offer.client.last_name|first }}</div>
+
+            <!-- Itinerary -->
+            <div class="flex-grow-1 overflow-hidden">
+              <div class="d-flex align-items-center gap-2 mb-1">
+                <div class="timeline-dot bg-success"></div>
+                <span class="small text-white text-truncate">{{ offer.pickup_address }}</span>
+              </div>
+              <div class="ms-1 timeline-line" style="height:10px"></div>
+              <div class="d-flex align-items-center gap-2">
+                <div class="timeline-dot bg-danger"></div>
+                <span class="small text-white text-truncate">{{ offer.dest_address }}</span>
+              </div>
+            </div>
+
+            <!-- Meta -->
+            <div class="text-end flex-shrink-0">
+              <div class="offer-price">{{ offer.proposed_price }} HTG</div>
+              <div class="small text-muted">
+                {% if offer.vehicle_type == 'moto' %}🏍 Moto
+                {% elif offer.vehicle_type == 'car' %}🚗 Voiture
+                {% else %}🏍🚗 Tout{% endif %}
+              </div>
+              <div class="small text-muted">
+                {% if offer.schedule == 'now' %}⚡ Maintenant
+                {% else %}📅 {{ offer.scheduled_at|date:"d/m H:i" }}{% endif %}
+              </div>
+            </div>
+            <i class="bi bi-chevron-right text-muted"></i>
+          </div>
+        </a>
+        {% endfor %}
+      {% else %}
+        <div class="text-center py-5 text-muted">
+          <i class="bi bi-bicycle" style="font-size:3rem; opacity:.3"></i>
+          <p class="mt-3 mb-0">Aucune offre disponible dans votre zone pour l'instant.</p>
+          <p class="small">Activez votre disponibilité et actualisez la page.</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% block extra_js %}
+<script>
+const switchEl = document.getElementById('availSwitch');
+const labelEl  = document.getElementById('availLabel');
+
+switchEl?.addEventListener('change', async () => {
+  try {
+    const res = await fetch('{% url "toggle_availability" %}', {
+      method: 'POST',
+      headers: { 'X-CSRFToken': '{{ csrf_token }}' },
+    });
+    const data = await res.json();
+    if (data.available) {
+      labelEl.textContent = 'En ligne';
+      labelEl.className = 'badge bg-success';
+      startLocationUpdates();
+    } else {
+      labelEl.textContent = 'Hors ligne';
+      labelEl.className = 'badge bg-secondary';
+    }
+  } catch(e) { console.error(e); }
+});
+
+let locationInterval;
+function startLocationUpdates() {
+  if (!navigator.geolocation) return;
+  locationInterval = setInterval(() => {
+    navigator.geolocation.getCurrentPosition(pos => {
+      fetch('{% url "update_location" %}', {
+        method: 'POST',
+        headers: { 'Content-Type':'application/json', 'X-CSRFToken':'{{ csrf_token }}' },
+        body: JSON.stringify({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+      });
+    });
+  }, 10000);
+}
+
+{% if driver_profile.is_available %}startLocationUpdates();{% endif %}
+
+// Auto-refresh offers every 30s when online
+setInterval(() => {
+  if (switchEl?.checked) location.reload();
+}, 30000);
+</script>
+{% endblock %}
+{% endblock %}

@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block title %}Détail offre #{{ offer.pk }} — MotoRide Haiti{% endblock %}
+{% block content %}
+<div class="container" style="max-width:680px">
+  <div class="d-flex align-items-center gap-3 mb-4">
+    <a href="{% url 'driver_dashboard' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i></a>
+    <h4 class="fw-800 mb-0">Détail de l'offre</h4>
+  </div>
+
+  <!-- Client card -->
+  <div class="card p-4 mb-3">
+    <div class="d-flex align-items-center gap-3">
+      <div class="avatar avatar-lg">{{ offer.client.first_name|first }}{{ offer.client.last_name|first }}</div>
+      <div>
+        <h6 class="mb-1 fw-bold">{{ offer.client.display_name }}</h6>
+        {% if offer.client.is_verified %}
+          <span class="badge bg-success"><i class="bi bi-patch-check-fill me-1"></i>Profil vérifié</span>
+        {% else %}
+          <span class="badge bg-warning text-dark">Non vérifié</span>
+        {% endif %}
+        <div class="small text-muted mt-1">⭐ {{ offer.client.rating|floatformat:1 }} · {{ offer.client.total_rides }} course(s)</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Itinerary + Map -->
+  <div class="card p-4 mb-3">
+    <h6 class="fw-bold mb-3"><i class="bi bi-geo-alt-fill text-success me-2"></i>Itinéraire</h6>
+    <div class="d-flex gap-3 mb-3">
+      <div class="d-flex flex-column align-items-center" style="width:16px; padding-top:4px">
+        <div class="rounded-circle bg-success" style="width:10px;height:10px;flex-shrink:0"></div>
+        <div style="width:2px;flex:1;background:var(--bs-border-color);min-height:28px;margin:3px 0"></div>
+        <div class="rounded-circle bg-danger" style="width:10px;height:10px;flex-shrink:0"></div>
+      </div>
+      <div class="flex-grow-1">
+        <div class="mb-1">
+          <div class="small text-muted">Départ</div>
+          <div class="fw-500">{{ offer.pickup_address }}</div>
+        </div>
+        <div>
+          <div class="small text-muted">Destination</div>
+          <div class="fw-500">{{ offer.dest_address }}</div>
+        </div>
+      </div>
+    </div>
+    <div id="map"></div>
+  </div>
+
+  <!-- Details -->
+  <div class="card p-4 mb-3">
+    <h6 class="fw-bold mb-3">ℹ️ Détails</h6>
+    <div class="row g-2">
+      <div class="col-6">
+        <div class="p-3 rounded" style="background:var(--navy3)">
+          <div class="small text-muted">Prix proposé</div>
+          <div class="fw-800 fs-3" style="color:var(--secondary)">{{ offer.proposed_price }} HTG</div>
+        </div>
+      </div>
+      <div class="col-6">
+        <div class="p-3 rounded" style="background:var(--navy3)">
+          <div class="small text-muted">Véhicule</div>
+          <div class="fw-bold">
+            {% if offer.vehicle_type == 'moto' %}🏍 Moto
+            {% elif offer.vehicle_type == 'car' %}🚗 Voiture
+            {% else %}🏍🚗 Tout{% endif %}
+          </div>
+        </div>
+      </div>
+      <div class="col-12">
+        <div class="p-3 rounded" style="background:var(--navy3)">
+          <div class="small text-muted">Départ prévu</div>
+          <div class="fw-bold">{% if offer.schedule == 'now' %}⚡ Maintenant{% else %}📅 {{ offer.scheduled_at|date:"d M Y à H:i" }}{% endif %}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Counter offer -->
+  <div class="card p-4 mb-3" id="counterSection" style="display:none">
+    <h6 class="fw-bold mb-3"><i class="bi bi-chat-dots text-info me-2"></i>Proposer un autre prix</h6>
+    <div class="input-group mb-3">
+      <input type="number" id="counterInput" class="form-control form-control-lg" placeholder="Votre prix" min="50">
+      <span class="input-group-text" style="background:var(--navy3); border-color:var(--bs-border-color); color:var(--secondary); font-weight:800">HTG</span>
+    </div>
+    <div class="d-flex flex-wrap gap-2 mb-3">
+      {% for p in counter_prices %}
+      <button class="btn btn-outline-secondary btn-sm" onclick="document.getElementById('counterInput').value='{{ p }}'">{{ p }}</button>
+      {% endfor %}
+    </div>
+    <button class="btn btn-info w-100" onclick="submitCounter()">
+      <i class="bi bi-send me-2"></i>Envoyer la contre-offre
+    </button>
+  </div>
+
+  <!-- Actions -->
+  <div class="d-grid gap-2">
+    <form method="post" action="{% url 'accept_offer' offer.pk %}">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-primary btn-lg w-100">
+        <i class="bi bi-check-circle me-2"></i>Accepter la course ({{ offer.proposed_price }} HTG)
+      </button>
+    </form>
+    <button class="btn btn-outline-info btn-lg" onclick="document.getElementById('counterSection').style.display='block'; this.style.display='none'">
+      <i class="bi bi-chat-dots me-2"></i>Négocier le prix
+    </button>
+    <a href="{% url 'driver_dashboard' %}" class="btn btn-outline-secondary">
+      <i class="bi bi-x me-2"></i>Ignorer cette offre
+    </a>
+  </div>
+</div>
+
+{% block extra_js %}
+<script src="https://maps.googleapis.com/maps/api/js?key=&callback=initMap" async defer
+  onerror="document.getElementById('map').style.display='none'"></script>
+<script>
+function initMap() {
+  const pickup = { lat: {{ offer.pickup_lat }}, lng: {{ offer.pickup_lng }} };
+  const dest   = { lat: {{ offer.dest_lat }},   lng: {{ offer.dest_lng }} };
+  const mid    = { lat: (pickup.lat + dest.lat) / 2, lng: (pickup.lng + dest.lng) / 2 };
+
+  const map = new google.maps.Map(document.getElementById('map'), {
+    zoom: 13, center: mid,
+    styles: [{ elementType:'geometry', stylers:[{color:'#1C2128'}] }, { elementType:'labels.text.fill', stylers:[{color:'#8B949E'}] }],
+    disableDefaultUI: true,
+  });
+  new google.maps.Marker({ position: pickup, map, title: 'Départ',      icon: { path: google.maps.SymbolPath.CIRCLE, scale:8, fillColor:'#28a745', fillOpacity:1, strokeWeight:2, strokeColor:'#fff' } });
+  new google.maps.Marker({ position: dest,   map, title: 'Destination', icon: { path: google.maps.SymbolPath.CIRCLE, scale:8, fillColor:'#E94560', fillOpacity:1, strokeWeight:2, strokeColor:'#fff' } });
+  new google.maps.Polyline({ path: [pickup, dest], map, strokeColor:'#E94560', strokeWeight:3, geodesic:true });
+}
+
+async function submitCounter() {
+  const price = parseInt(document.getElementById('counterInput').value);
+  if (!price || price < 50) { alert('Prix minimum: 50 HTG'); return; }
+  const res = await fetch('{% url "counter_offer" offer.pk %}', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+    body: JSON.stringify({ price }),
+  });
+  const data = await res.json();
+  if (data.success) {
+    alert(`Contre-offre de ${price} HTG envoyée ! En attente de la réponse du client.`);
+    window.location.href = '{% url "driver_dashboard" %}';
+  }
+}
+</script>
+{% endblock %}
+{% endblock %}

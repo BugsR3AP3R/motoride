@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+{% block title %}Recharger mes crédits — MotoRide Haiti{% endblock %}
+{% block content %}
+<div class="container" style="max-width:700px">
+  <div class="d-flex align-items-center gap-3 mb-4">
+    <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i></a>
+    <div>
+      <h4 class="fw-800 mb-0">Recharger mes crédits</h4>
+      <p class="text-muted mb-0 small">Solde actuel : <strong class="text-warning">{{ user.credits }} crédit(s)</strong></p>
+    </div>
+  </div>
+
+  <!-- Pack selector -->
+  <h6 class="fw-bold mb-3">Choisissez un pack</h6>
+  <div class="row g-3 mb-4" id="packGrid">
+    {% for pack in packs %}
+    <div class="col-6 col-md-3">
+      <div class="card p-3 text-center pack-card {% if pack.is_popular %}border-warning{% endif %}"
+           data-pack-id="{{ pack.pk }}" data-pack-price="{{ pack.price }}"
+           data-pack-credits="{{ pack.credits }}" data-pack-name="{{ pack.name }}"
+           style="cursor:pointer; position:relative; transition:all .2s"
+           onclick="selectPack(this)">
+        {% if pack.is_popular %}
+        <div style="position:absolute; top:-10px; left:50%; transform:translateX(-50%); background:var(--secondary); color:var(--navy); font-size:.7rem; font-weight:800; padding:2px 10px; border-radius:20px; white-space:nowrap">⭐ Populaire</div>
+        {% endif %}
+        <div class="fw-600 text-muted small mb-1">{{ pack.name }}</div>
+        <div style="font-family:'Syne',sans-serif; font-size:2.2rem; font-weight:800; color:var(--bs-body-color)">{{ pack.credits }}</div>
+        <div class="text-muted small mb-2">crédits</div>
+        <div class="fw-bold" style="color:var(--secondary)">{{ pack.price }} HTG</div>
+        <div class="text-muted" style="font-size:.7rem">≈ {{ pack.price|divisibleby:pack.credits|yesno:",," }}{{ pack.price }} / {{ pack.credits }} HTG/cr.</div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- Payment method -->
+  <h6 class="fw-bold mb-3">Mode de paiement</h6>
+  <div class="row g-3 mb-4">
+    {% for method, label, icon in "moncash,MonCash,phone-fill|natcash,NatCash,phone|deposit,Dépôt physique,building"|split:"|" %}
+    {% with parts=method|split:"," %}
+    {% endwith %}
+    {% endfor %}
+    <div class="col-4">
+      <div class="card p-3 text-center method-card active" data-method="moncash" onclick="selectMethod(this)" style="cursor:pointer;border-color:var(--primary);background:rgba(233,69,96,.1)">
+        <i class="bi bi-phone-fill fs-4 text-primary mb-1"></i>
+        <div class="small fw-bold">MonCash</div>
+      </div>
+    </div>
+    <div class="col-4">
+      <div class="card p-3 text-center method-card" data-method="natcash" onclick="selectMethod(this)" style="cursor:pointer">
+        <i class="bi bi-phone fs-4 text-info mb-1"></i>
+        <div class="small fw-bold">NatCash</div>
+      </div>
+    </div>
+    <div class="col-4">
+      <div class="card p-3 text-center method-card" data-method="deposit" onclick="selectMethod(this)" style="cursor:pointer">
+        <i class="bi bi-building fs-4 text-secondary mb-1"></i>
+        <div class="small fw-bold">Dépôt</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Phone input -->
+  <div id="phoneWrap" class="mb-4">
+    <label class="form-label text-white-50">Numéro <span id="methodLabel">MonCash</span></label>
+    <input type="tel" id="paymentPhone" class="form-control form-control-lg" placeholder="+509 XXXX XXXX">
+  </div>
+
+  <!-- Deposit info -->
+  <div id="depositInfo" class="alert alert-info mb-4 d-none">
+    <i class="bi bi-info-circle me-2"></i>
+    Effectuez un dépôt physique dans un point partenaire MotoRide et envoyez le reçu au <strong>+509 XXXX-XXXX</strong>.
+    Vos crédits seront activés sous 30 minutes.
+  </div>
+
+  <!-- Summary -->
+  <div class="card p-4 mb-4" style="background:var(--navy3)">
+    <div class="d-flex justify-content-between mb-2">
+      <span class="text-muted">Pack</span>
+      <span id="summaryPack" class="fw-bold">—</span>
+    </div>
+    <div class="d-flex justify-content-between mb-2">
+      <span class="text-muted">Crédits</span>
+      <span id="summaryCredits" class="fw-bold text-warning">—</span>
+    </div>
+    <div class="d-flex justify-content-between mb-2">
+      <span class="text-muted">Méthode</span>
+      <span id="summaryMethod" class="fw-bold">MonCash</span>
+    </div>
+    <hr style="border-color:var(--bs-border-color)">
+    <div class="d-flex justify-content-between">
+      <span class="fw-bold">Total</span>
+      <span id="summaryTotal" class="fw-800 fs-5" style="color:var(--secondary)">—</span>
+    </div>
+  </div>
+
+  <button id="payBtn" class="btn btn-primary btn-lg w-100 mb-2" disabled onclick="initiatePayment()">
+    <i class="bi bi-credit-card me-2"></i>Payer
+  </button>
+  <div class="text-center text-muted small">
+    <i class="bi bi-lock-fill text-success me-1"></i>Paiement sécurisé
+  </div>
+
+  <!-- Instructions modal -->
+  <div class="modal fade" id="instructionsModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content" style="background:var(--navy2); border-color:var(--bs-border-color)">
+        <div class="modal-header" style="border-color:var(--bs-border-color)">
+          <h5 class="modal-title fw-bold">✅ Paiement initié</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <p id="instructionsText" class="text-muted"></p>
+          <div class="p-3 rounded text-center" style="background:var(--navy3)">
+            <div class="small text-muted mb-1">Référence</div>
+            <div id="refCode" class="fw-800 fs-4 text-primary" style="letter-spacing:3px"></div>
+          </div>
+        </div>
+        <div class="modal-footer" style="border-color:var(--bs-border-color)">
+          <button class="btn btn-primary w-100" data-bs-dismiss="modal" onclick="window.location.reload()">Compris</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% block extra_js %}
+<script>
+let selectedPack = null, selectedMethod = 'moncash';
+
+function selectPack(el) {
+  document.querySelectorAll('.pack-card').forEach(c => { c.style.borderColor = ''; c.style.background = ''; });
+  el.style.borderColor = 'var(--primary)';
+  el.style.background  = 'rgba(233,69,96,.1)';
+  selectedPack = { id: el.dataset.packId, name: el.dataset.packName, price: el.dataset.packPrice, credits: el.dataset.packCredits };
+  updateSummary();
+  document.getElementById('payBtn').disabled = false;
+}
+
+function selectMethod(el) {
+  document.querySelectorAll('.method-card').forEach(c => { c.style.borderColor=''; c.style.background=''; c.classList.remove('active'); });
+  el.style.borderColor = 'var(--primary)';
+  el.style.background  = 'rgba(233,69,96,.1)';
+  selectedMethod = el.dataset.method;
+  const labels = { moncash:'MonCash', natcash:'NatCash', deposit:'Dépôt' };
+  document.getElementById('methodLabel').textContent = labels[selectedMethod];
+  document.getElementById('summaryMethod').textContent = labels[selectedMethod];
+  document.getElementById('phoneWrap').style.display  = selectedMethod === 'deposit' ? 'none' : 'block';
+  document.getElementById('depositInfo').classList.toggle('d-none', selectedMethod !== 'deposit');
+}
+
+function updateSummary() {
+  if (!selectedPack) return;
+  document.getElementById('summaryPack').textContent    = selectedPack.name;
+  document.getElementById('summaryCredits').textContent = selectedPack.credits + ' crédits';
+  document.getElementById('summaryTotal').textContent   = selectedPack.price + ' HTG';
+}
+
+async function initiatePayment() {
+  if (!selectedPack) return;
+  const phone = document.getElementById('paymentPhone')?.value || '';
+  const btn   = document.getElementById('payBtn');
+  btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Traitement…';
+
+  try {
+    const res = await fetch('{% url "initiate_payment" %}', {
+      method: 'POST',
+      headers: { 'Content-Type':'application/json', 'X-CSRFToken':'{{ csrf_token }}' },
+      body: JSON.stringify({ pack_id: selectedPack.id, method: selectedMethod, phone }),
+    });
+    const data = await res.json();
+    if (data.success) {
+      document.getElementById('instructionsText').textContent = data.instructions;
+      document.getElementById('refCode').textContent          = data.reference;
+      new bootstrap.Modal(document.getElementById('instructionsModal')).show();
+    }
+  } catch(e) {
+    alert('Erreur lors de la connexion. Réessayez.');
+  } finally {
+    btn.disabled = false; btn.innerHTML = '<i class="bi bi-credit-card me-2"></i>Payer';
+  }
+}
+</script>
+{% endblock %}
+{% endblock %}

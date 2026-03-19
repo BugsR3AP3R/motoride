@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Mes courses — MotoRide Haiti{% endblock %}
+{% block content %}
+<div class="container-fluid">
+  <h4 class="fw-800 mb-4">Mes courses</h4>
+
+  {% if rides %}
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0" style="--bs-table-bg:transparent; --bs-table-hover-bg:rgba(255,255,255,.03)">
+        <thead style="border-bottom:1px solid var(--bs-border-color)">
+          <tr>
+            <th class="text-muted fw-600 small py-3">Date</th>
+            <th class="text-muted fw-600 small">Départ</th>
+            <th class="text-muted fw-600 small">Destination</th>
+            <th class="text-muted fw-600 small">Prix</th>
+            <th class="text-muted fw-600 small">Véhicule</th>
+            <th class="text-muted fw-600 small">Statut</th>
+            <th class="text-muted fw-600 small">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ride in rides %}
+          <tr>
+            <td class="small text-muted py-3">{{ ride.created_at|date:"d M Y" }}<br><span class="smaller">{{ ride.created_at|time:"H:i" }}</span></td>
+            <td class="small" style="max-width:150px">
+              <div class="text-truncate">{{ ride.pickup_address }}</div>
+            </td>
+            <td class="small" style="max-width:150px">
+              <div class="text-truncate">{{ ride.dest_address }}</div>
+            </td>
+            <td><span class="fw-bold" style="color:var(--secondary)">{{ ride.display_price }} HTG</span></td>
+            <td class="small">
+              {% if ride.vehicle_type == 'moto' %}🏍 Moto
+              {% elif ride.vehicle_type == 'car' %}🚗 Voiture
+              {% else %}🏍🚗 Tout{% endif %}
+            </td>
+            <td>
+              <span class="badge bg-{{ ride.status_color }}">{{ ride.status_icon }} {{ ride.get_status_display }}</span>
+            </td>
+            <td>
+              {% if ride.status == 'completed' %}
+                <a href="{% url 'rate_ride' ride.pk %}" class="btn btn-sm btn-outline-warning">⭐ Évaluer</a>
+              {% elif ride.is_active %}
+                <a href="{% url 'track_ride' ride.pk %}" class="btn btn-sm btn-outline-success">Suivre</a>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% else %}
+  <div class="card p-5 text-center text-muted">
+    <i class="bi bi-bicycle" style="font-size:3rem; opacity:.3"></i>
+    <p class="mt-3 mb-3">Aucune course pour l'instant.</p>
+    {% if user.role == 'client' %}
+    <a href="{% url 'new_offer' %}" class="btn btn-primary">Demander une course</a>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

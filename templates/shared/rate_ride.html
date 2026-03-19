@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Évaluer la course — MotoRide Haiti{% endblock %}
+{% block content %}
+<div class="min-vh-100 d-flex align-items-center justify-content-center">
+  <div class="card p-5 text-center" style="max-width:460px; width:100%">
+    <div style="font-size:3rem">⭐</div>
+    <h4 class="fw-800 mt-3 mb-2">Évaluer la course</h4>
+    <p class="text-muted mb-4">Comment s'est passée votre course avec <strong>{{ to_name }}</strong> ?</p>
+
+    <form method="post">
+      {% csrf_token %}
+      {{ form.score }}
+
+      <!-- Star rating UI -->
+      <div class="d-flex justify-content-center gap-2 mb-4" id="starRow">
+        {% for i in "12345" %}
+        <i class="bi bi-star-fill" data-score="{{ forloop.counter }}"
+           style="font-size:2.5rem; cursor:pointer; color:rgba(245,166,35,.3); transition:color .1s"
+           onclick="setScore({{ forloop.counter }})"></i>
+        {% endfor %}
+      </div>
+      <div id="scoreLabel" class="fw-bold mb-4" style="color:var(--secondary); font-size:1.1rem">Touchez une étoile</div>
+
+      <div class="mb-4 text-start">
+        {{ form.comment }}
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-lg w-100" id="submitBtn" disabled>
+        Envoyer l'évaluation
+      </button>
+      <a href="{% url 'ride_history' %}" class="btn btn-link text-muted mt-2 w-100">Passer</a>
+    </form>
+  </div>
+</div>
+
+{% block extra_js %}
+<script>
+const labels = ['', 'Mauvais 😞', 'Passable 😐', 'Bien 🙂', 'Très bien 😊', 'Excellent ! 🤩'];
+function setScore(n) {
+  document.getElementById('score_input').value = n;
+  document.getElementById('scoreLabel').textContent = labels[n];
+  document.getElementById('submitBtn').disabled = false;
+  document.querySelectorAll('#starRow i').forEach((s, i) => {
+    s.style.color = i < n ? 'var(--secondary)' : 'rgba(245,166,35,.3)';
+  });
+}
+</script>
+{% endblock %}
+{% endblock %}

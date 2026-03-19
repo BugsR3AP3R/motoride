@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block title %}Nouvelle course — MotoRide Haiti{% endblock %}
+{% block content %}
+<div class="container" style="max-width:700px">
+  <div class="d-flex align-items-center gap-3 mb-4">
+    <a href="{% url 'client_dashboard' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i></a>
+    <div>
+      <h4 class="fw-800 mb-0">Nouvelle course</h4>
+      <p class="text-muted mb-0 small">Publiez votre offre de trajet</p>
+    </div>
+  </div>
+
+  <form method="post" id="offerForm" novalidate>
+    {% csrf_token %}
+
+    <!-- Itinerary -->
+    <div class="card p-4 mb-3">
+      <h6 class="fw-bold mb-3"><i class="bi bi-geo-alt-fill text-success me-2"></i>Itinéraire</h6>
+      <div class="d-flex gap-2">
+        <div class="d-flex flex-column align-items-center pt-2" style="width:20px">
+          <div class="rounded-circle bg-success" style="width:12px;height:12px;flex-shrink:0"></div>
+          <div style="width:2px;flex:1;background:var(--bs-border-color);min-height:24px;margin:4px 0"></div>
+          <div class="rounded-circle bg-danger" style="width:12px;height:12px;flex-shrink:0"></div>
+        </div>
+        <div class="flex-grow-1">
+          <div class="mb-2">
+            <label class="form-label text-white-50 small">Départ</label>
+            {{ form.pickup_address }}
+          </div>
+          <div>
+            <label class="form-label text-white-50 small">Destination</label>
+            {{ form.dest_address }}
+          </div>
+        </div>
+      </div>
+      {{ form.pickup_lat }}{{ form.pickup_lng }}{{ form.dest_lat }}{{ form.dest_lng }}
+    </div>
+
+    <!-- Vehicle type -->
+    <div class="card p-4 mb-3">
+      <h6 class="fw-bold mb-3"><i class="bi bi-car-front-fill text-primary me-2"></i>Type de véhicule</h6>
+      <div class="row g-2">
+        {% for val, label in form.vehicle_type.field.choices %}
+        <div class="col-4">
+          <input type="radio" class="btn-check" name="vehicle_type" id="vt_{{ val }}" value="{{ val }}" {% if forloop.first %}checked{% endif %}>
+          <label class="btn btn-outline-secondary w-100" for="vt_{{ val }}">
+            {% if val == 'any' %}🏍🚗{% elif val == 'moto' %}🏍{% else %}🚗{% endif %} {{ label }}
+          </label>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Price -->
+    <div class="card p-4 mb-3">
+      <h6 class="fw-bold mb-3"><i class="bi bi-cash-stack text-warning me-2"></i>Votre prix proposé</h6>
+      <div class="input-group input-group-lg mb-3">
+        {{ form.proposed_price }}
+        <span class="input-group-text" style="background:var(--navy3); border-color:var(--bs-border-color); color:var(--secondary); font-weight:800">HTG</span>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+          {% for price in price_suggestions %}
+        <button type="button" class="btn btn-outline-secondary btn-sm price-suggest" data-price="{{ price }}">
+          {{ price }} HTG
+        </button>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Schedule -->
+    <div class="card p-4 mb-3">
+      <h6 class="fw-bold mb-3"><i class="bi bi-clock-fill text-info me-2"></i>Quand ?</h6>
+      <div class="row g-2 mb-3">
+        <div class="col-6">
+          <input type="radio" class="btn-check" name="schedule" id="sched_now" value="now" checked>
+          <label class="btn btn-outline-secondary w-100" for="sched_now">
+            <i class="bi bi-lightning-fill me-1"></i>Maintenant
+          </label>
+        </div>
+        <div class="col-6">
+          <input type="radio" class="btn-check" name="schedule" id="sched_later" value="scheduled">
+          <label class="btn btn-outline-secondary w-100" for="sched_later">
+            <i class="bi bi-calendar me-1"></i>Planifier
+          </label>
+        </div>
+      </div>
+      <div id="scheduled_at_wrap" style="display:none">
+        <label class="form-label text-white-50 small">Date et heure</label>
+        {{ form.scheduled_at }}
+      </div>
+    </div>
+
+    <!-- Credits warning -->
+    {% if user.credits < 2 %}
+    <div class="alert alert-warning d-flex align-items-center gap-2 mb-3">
+      <i class="bi bi-exclamation-triangle"></i>
+      <div>Il vous reste <strong>{{ user.credits }} crédit(s)</strong>. <a href="{% url 'buy_credits' %}" class="fw-bold">Recharger</a></div>
+    </div>
+    {% endif %}
+
+    <button type="submit" class="btn btn-primary btn-lg w-100">
+      <i class="bi bi-send me-2"></i>Publier l'offre de course
+    </button>
+  </form>
+</div>
+
+{% block extra_js %}
+<script>
+  // Price suggestions
+  document.querySelectorAll('.price-suggest').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelector('[name=proposed_price]').value = btn.dataset.price;
+      document.querySelectorAll('.price-suggest').forEach(b => b.classList.remove('active','btn-warning'));
+      btn.classList.add('active','btn-warning');
+    });
+  });
+
+  // Schedule toggle
+  document.querySelectorAll('[name=schedule]').forEach(r => {
+    r.addEventListener('change', () => {
+      document.getElementById('scheduled_at_wrap').style.display = r.value === 'scheduled' ? 'block' : 'none';
+    });
+  });
+
+  // Geolocation autofill
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(pos => {
+      document.getElementById('pickup_lat').value = pos.coords.latitude;
+      document.getElementById('pickup_lng').value = pos.coords.longitude;
+      // Reverse geocode via open API
+      fetch(`https://nominatim.openstreetmap.org/reverse?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}&format=json`)
+        .then(r => r.json())
+        .then(d => {
+          if (d.display_name) {
+            document.getElementById('pickup_address').value = d.display_name.split(',').slice(0,3).join(', ');
+          }
+        }).catch(() => {});
+    });
+  }
+
+  // Default coords (Port-au-Prince) if no geo
+  document.getElementById('offerForm').addEventListener('submit', e => {
+    if (!document.getElementById('pickup_lat').value) {
+      document.getElementById('pickup_lat').value = '18.5944';
+      document.getElementById('pickup_lng').value = '-72.3074';
+    }
+    if (!document.getElementById('dest_lat').value) {
+      document.getElementById('dest_lat').value = '18.5900';
+      document.getElementById('dest_lng').value = '-72.3100';
+    }
+  });
+</script>
+{% endblock %}
+{% endblock %}

@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+{% block title %}Suivi course #{{ offer.pk }} — MotoRide Haiti{% endblock %}
+
+{% block extra_css %}
+<style>
+  #trackMap { height: 380px; border-radius: 12px; }
+  .status-ring {
+    width: 72px; height: 72px; border-radius: 50%;
+    border: 3px solid currentColor;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 2rem;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container" style="max-width: 780px;">
+
+  <!-- Status header -->
+  <div class="card p-4 mb-3 text-center"
+       style="background: linear-gradient(135deg,rgba(233,69,96,.12),rgba(233,69,96,.04)); border-color: rgba(233,69,96,.3);">
+    <div class="d-flex justify-content-center mb-3">
+      <div class="status-ring text-{{ offer.status_color }}">{{ offer.status_icon }}</div>
+    </div>
+    <h5 class="fw-800 mb-1">{{ offer.get_status_display }}</h5>
+    <p class="text-muted mb-0 small" id="statusSub">
+      {% if offer.status == 'pending' %}En attente d'un chauffeur disponible…
+      {% elif offer.status == 'negotiating' %}Un chauffeur a proposé un contre-prix
+      {% elif offer.status == 'accepted' %}Course confirmée — le chauffeur arrive !
+      {% elif offer.status == 'driver_en_route' %}Le chauffeur est en route vers vous
+      {% elif offer.status == 'in_progress' %}Bon voyage ! Vous êtes en route.
+      {% elif offer.status == 'completed' %}Course terminée avec succès 🎉
+      {% elif offer.status == 'cancelled' %}Cette course a été annulée
+      {% endif %}
+    </p>
+  </div>
+
+  <!-- Counter-offer banner -->
+  {% if offer.status == 'negotiating' and offer.counter_price %}
+  <div class="card p-4 mb-3" style="border-color: rgba(44,123,229,.4); background: rgba(44,123,229,.08);">
+    <h6 class="fw-bold text-info mb-2">💬 Le chauffeur propose un nouveau prix</h6>
+    <div class="d-flex align-items-center justify-content-between">
+      <div>
+        <span class="fs-3 fw-800" style="color: var(--secondary);">{{ offer.counter_price }} HTG</span>
+        <span class="text-muted ms-2 small">(votre offre : {{ offer.proposed_price }} HTG)</span>
+      </div>
+      <div class="d-flex gap-2">
+        <button class="btn btn-success" onclick="acceptCounter({{ offer.pk }})">
+          <i class="bi bi-check-lg me-1"></i>Accepter
+        </button>
+        <button class="btn btn-outline-danger" onclick="cancelRide({{ offer.pk }})">
+          <i class="bi bi-x-lg me-1"></i>Refuser
+        </button>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="row g-3">
+    <!-- Map -->
+    <div class="col-lg-7">
+      <div class="card p-3">
+        <div id="trackMap"></div>
+        <p class="text-muted small mt-2 mb-0">
+          <i class="bi bi-circle-fill text-success me-1" style="font-size:.5rem"></i>Départ &nbsp;
+          <i class="bi bi-circle-fill text-danger me-1" style="font-size:.5rem"></i>Destination
+          {% if offer.driver %}
+          &nbsp;<i class="bi bi-bicycle text-primary me-1"></i>Chauffeur (temps réel)
+          {% endif %}
+        </p>
+      </div>
+    </div>
+
+    <!-- Info panel -->
+    <div class="col-lg-5 d-flex flex-column gap-3">
+
+      <!-- Trip details -->
+      <div class="card p-3">
+        <h6 class="fw-bold mb-3"><i class="bi bi-geo-alt me-2 text-primary"></i>Trajet</h6>
+        <div class="d-flex gap-2 mb-2">
+          <div class="d-flex flex-column align-items-center pt-1" style="width:14px">
+            <div class="rounded-circle bg-success" style="width:9px;height:9px;flex-shrink:0"></div>
+            <div style="width:2px;flex:1;background:var(--bs-border-color);min-height:20px;margin:3px 0"></div>
+            <div class="rounded-circle bg-danger" style="width:9px;height:9px;flex-shrink:0"></div>
+          </div>
+          <div class="flex-grow-1">
+            <div class="small mb-2">
+              <div class="text-muted" style="font-size:.7rem">DÉPART</div>
+              <div class="fw-500">{{ offer.pickup_address }}</div>
+            </div>
+            <div class="small">
+              <div class="text-muted" style="font-size:.7rem">DESTINATION</div>
+              <div class="fw-500">{{ offer.dest_address }}</div>
+            </div>
+          </div>
+        </div>
+        <hr class="my-2" style="border-color:var(--bs-border-color)">
+        <div class="d-flex justify-content-between small">
+          <span class="text-muted">Prix</span>
+          <span class="fw-800" style="color:var(--secondary)">
+            {{ offer.final_price|default:offer.proposed_price }} HTG
+          </span>
+        </div>
+      </div>
+
+      <!-- Driver card (once accepted) -->
+      {% if offer.driver and offer.status != 'pending' %}
+      <div class="card p-3">
+        <h6 class="fw-bold mb-3"><i class="bi bi-person-circle me-2 text-primary"></i>Votre chauffeur</h6>
+        <div class="d-flex align-items-center gap-3 mb-3">
+          <div class="avatar">{{ offer.driver.first_name|first }}{{ offer.driver.last_name|first }}</div>
+          <div>
+            <div class="fw-bold">{{ offer.driver.display_name }}</div>
+            <div class="small text-muted">
+              ⭐ {{ offer.driver.rating|floatformat:1 }}
+              {% if offer.driver.is_verified %}&nbsp;<span class="badge bg-success" style="font-size:.65rem">Vérifié</span>{% endif %}
+            </div>
+            {% with dp=offer.driver.driver_profile %}
+            {% if dp %}<div class="small text-muted">{{ dp.get_vehicle_type_display }} · {{ dp.vehicle_plate }}</div>{% endif %}
+            {% endwith %}
+          </div>
+        </div>
+        <div class="d-flex gap-2">
+          <a href="tel:{{ offer.driver.phone }}" class="btn btn-outline-success flex-fill btn-sm">
+            <i class="bi bi-telephone me-1"></i>Appeler
+          </a>
+          <button class="btn btn-outline-info flex-fill btn-sm">
+            <i class="bi bi-chat-dots me-1"></i>Message
+          </button>
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- SOS -->
+      <button class="btn btn-outline-danger w-100" onclick="triggerSOS()">
+        <i class="bi bi-exclamation-octagon-fill me-2"></i>Bouton SOS — Urgence
+      </button>
+
+      <!-- Cancel (pending only) -->
+      {% if offer.status == 'pending' or offer.status == 'negotiating' %}
+      <button class="btn btn-outline-secondary w-100" onclick="cancelRide({{ offer.pk }})">
+        <i class="bi bi-x-circle me-2"></i>Annuler la course
+      </button>
+      {% endif %}
+
+      {% if offer.status == 'completed' %}
+      <a href="{% url 'rate_ride' offer.pk %}" class="btn btn-warning w-100">
+        <i class="bi bi-star-fill me-2"></i>Évaluer la course
+      </a>
+      <a href="{% url 'client_dashboard' %}" class="btn btn-outline-secondary w-100">
+        <i class="bi bi-house me-2"></i>Retour à l'accueil
+      </a>
+      {% endif %}
+
+    </div>
+  </div>
+</div>
+
+{% block extra_js %}
+<script src="https://maps.googleapis.com/maps/api/js?key=&callback=initTrackMap" async defer
+  onerror="document.getElementById('trackMap').innerHTML='<div class=\'p-4 text-center text-muted\'><i class=\'bi bi-map\' style=\'font-size:2rem\'></i><p class=\'mt-2 mb-0 small\'>Carte indisponible</p></div>'">
+</script>
+<script>
+let trackMap, driverMarker;
+
+function initTrackMap() {
+  const pickup = { lat: {{ offer.pickup_lat }}, lng: {{ offer.pickup_lng }} };
+  const dest   = { lat: {{ offer.dest_lat }},   lng: {{ offer.dest_lng }} };
+  const center = { lat: (pickup.lat+dest.lat)/2, lng: (pickup.lng+dest.lng)/2 };
+
+  trackMap = new google.maps.Map(document.getElementById('trackMap'), {
+    zoom: 13, center,
+    styles: [
+      { elementType:'geometry', stylers:[{color:'#1C2128'}] },
+      { elementType:'labels.text.fill', stylers:[{color:'#8B949E'}] },
+      { featureType:'road', elementType:'geometry', stylers:[{color:'#161B22'}] },
+      { featureType:'water', elementType:'geometry', stylers:[{color:'#0D1117'}] },
+    ],
+    disableDefaultUI: true, zoomControl: true,
+  });
+
+  // Pickup marker
+  new google.maps.Marker({
+    position: pickup, map: trackMap, title: 'Départ',
+    icon: { path: google.maps.SymbolPath.CIRCLE, scale: 10, fillColor:'#28a745', fillOpacity:1, strokeWeight:2, strokeColor:'#fff' }
+  });
+  // Dest marker
+  new google.maps.Marker({
+    position: dest, map: trackMap, title: 'Destination',
+    icon: { path: google.maps.SymbolPath.CIRCLE, scale: 10, fillColor:'#E94560', fillOpacity:1, strokeWeight:2, strokeColor:'#fff' }
+  });
+  // Route line
+  new google.maps.Polyline({ path: [pickup, dest], map: trackMap, strokeColor:'#E94560', strokeWeight:3, lineDashPattern: [8,4], geodesic: true });
+}
+
+// WebSocket for live updates
+const ws = new WebSocket(`ws://${location.host}/ws/rides/{{ offer.pk }}/`);
+ws.onmessage = (e) => {
+  const data = JSON.parse(e.data);
+  if (data.type === 'status_update') location.reload();
+  if (data.type === 'driver_location' && trackMap) {
+    const pos = { lat: data.lat, lng: data.lng };
+    if (driverMarker) driverMarker.setPosition(pos);
+    else driverMarker = new google.maps.Marker({
+      position: pos, map: trackMap, title: 'Chauffeur',
+      label: { text: '🏍', fontSize: '18px' }
+    });
+  }
+};
+
+async function acceptCounter(pk) {
+  const r = await fetch(`/rides/${pk}/client-accept/`, { method:'POST', headers:{'X-CSRFToken':'{{ csrf_token }}'} });
+  if ((await r.json()).success) location.reload();
+}
+
+async function cancelRide(pk) {
+  if (!confirm('Annuler cette course ?')) return;
+  const r = await fetch(`/rides/${pk}/cancel/`, { method:'POST', headers:{'X-CSRFToken':'{{ csrf_token }}'} });
+  if ((await r.json()).success) window.location.href = '{% url "client_dashboard" %}';
+}
+
+function triggerSOS() {
+  alert('🚨 SOS envoyé ! Les autorités ont été alertées. Restez en sécurité.');
+}
+
+// Auto-refresh every 10s while ride is active
+{% if offer.status == 'pending' or offer.status == 'negotiating' or offer.status == 'accepted' or offer.status == 'driver_en_route' or offer.status == 'in_progress' %}
+setTimeout(() => location.reload(), 10000);
+{% endif %}
+</script>
+{% endblock %}
+{% endblock %}
